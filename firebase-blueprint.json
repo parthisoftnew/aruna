@@ -1,0 +1,197 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Authenticated application user with RBAC role.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 254 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "role": { "type": "string", "enum": ["Admin", "Accountant", "Viewer"] },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["uid", "email", "displayName", "role", "active"]
+    },
+    "SellerSettings": {
+      "title": "SellerSettings",
+      "description": "Seller profile, bank details, numbering sequence, GST/RCM defaults, and feature flags.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "companyName": { "type": "string", "maxLength": 120 },
+        "address": { "type": "string", "maxLength": 400 },
+        "city": { "type": "string", "maxLength": 80 },
+        "state": { "type": "string", "maxLength": 80 },
+        "stateCode": { "type": "string", "maxLength": 4 },
+        "pan": { "type": "string", "maxLength": 10 },
+        "gstin": { "type": "string", "maxLength": 15 },
+        "bankName": { "type": "string", "maxLength": 120 },
+        "accountNo": { "type": "string", "maxLength": 40 },
+        "branch": { "type": "string", "maxLength": 120 },
+        "ifscCode": { "type": "string", "maxLength": 15 },
+        "invoicePrefix": { "type": "string", "maxLength": 20 },
+        "invoiceNumberPadding": { "type": "number" },
+        "defaultGstRatePct": { "type": "number" },
+        "defaultRcm": { "type": "boolean" },
+        "defaultMinChargePaise": { "type": "number" },
+        "aiAssistantEnabled": { "type": "boolean" }
+      },
+      "required": ["id", "companyName", "bankName", "accountNo", "ifscCode"]
+    },
+    "RouteItem": {
+      "title": "RouteItem",
+      "description": "Origin-destination freight route master entry.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "code": { "type": "string", "maxLength": 20 },
+        "origin": { "type": "string", "maxLength": 60 },
+        "destination": { "type": "string", "maxLength": 60 },
+        "active": { "type": "boolean" }
+      },
+      "required": ["id", "code", "origin", "destination", "active"]
+    },
+    "Customer": {
+      "title": "Customer",
+      "description": "Courier/logistics customer account with GST/PAN and billing defaults.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "shortCode": { "type": "string", "maxLength": 20 },
+        "billingAddress": { "type": "string", "maxLength": 400 },
+        "stateCode": { "type": "string", "maxLength": 4 },
+        "pan": { "type": "string", "maxLength": 10 },
+        "gstin": { "type": "string", "maxLength": 15 },
+        "rcmDefault": { "type": "boolean" },
+        "gstRatePct": { "type": "number" },
+        "paymentTermsDays": { "type": "number" },
+        "active": { "type": "boolean" }
+      },
+      "required": ["id", "name", "billingAddress", "rcmDefault", "active"]
+    },
+    "RateCard": {
+      "title": "RateCard",
+      "description": "Effective-dated per-kg rate for a customer and route.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "customerId": { "type": "string", "maxLength": 128 },
+        "routeCode": { "type": "string", "maxLength": 20 },
+        "ratePerKgPaise": { "type": "number" },
+        "effectiveFrom": { "type": "string", "maxLength": 20 }
+      },
+      "required": ["id", "customerId", "routeCode", "ratePerKgPaise", "effectiveFrom"]
+    },
+    "Shipment": {
+      "title": "Shipment",
+      "description": "Individual AWB shipment line.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "date": { "type": "string", "maxLength": 20 },
+        "awbNo": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "customerId": { "type": "string", "maxLength": 128 },
+        "routeCode": { "type": "string", "maxLength": 20 },
+        "pieces": { "type": "number" },
+        "weightKg": { "type": "number" },
+        "ratePerKgPaise": { "type": "number" },
+        "chargeableAmountPaise": { "type": "number" },
+        "minChargeApplied": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["Unbilled", "Billed", "Disputed"] }
+      },
+      "required": ["id", "date", "awbNo", "customerId", "routeCode", "pieces", "weightKg", "ratePerKgPaise", "chargeableAmountPaise", "status"]
+    },
+    "Invoice": {
+      "title": "Invoice",
+      "description": "Invoice, Credit Note, or Debit Note with immutable finalised totals and route summaries.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "docType": { "type": "string", "enum": ["INVOICE", "CREDIT_NOTE", "DEBIT_NOTE"] },
+        "invoiceNo": { "type": "string", "maxLength": 40 },
+        "financialYear": { "type": "string", "maxLength": 10 },
+        "invoiceDate": { "type": "string", "maxLength": 20 },
+        "customerId": { "type": "string", "maxLength": 128 },
+        "grandTotalPaise": { "type": "number" },
+        "paidAmountPaise": { "type": "number" },
+        "balanceDuePaise": { "type": "number" },
+        "status": { "type": "string", "enum": ["Draft", "Finalised", "Sent", "Partially Paid", "Paid", "Cancelled"] }
+      },
+      "required": ["id", "docType", "invoiceNo", "financialYear", "invoiceDate", "customerId", "grandTotalPaise", "status"]
+    },
+    "Payment": {
+      "title": "Payment",
+      "description": "Customer payment receipt with TDS and invoice allocations.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "customerId": { "type": "string", "maxLength": 128 },
+        "date": { "type": "string", "maxLength": 20 },
+        "amountPaise": { "type": "number" },
+        "tdsDeductedPaise": { "type": "number" },
+        "mode": { "type": "string", "enum": ["NEFT", "RTGS", "UPI", "Cheque", "Cash"] },
+        "referenceNo": { "type": "string", "maxLength": 80 }
+      },
+      "required": ["id", "customerId", "date", "amountPaise", "mode"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Append-only audit trail of user actions.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "actorEmail": { "type": "string", "maxLength": 254 },
+        "action": { "type": "string", "maxLength": 80 },
+        "entityType": { "type": "string", "maxLength": 40 },
+        "entityId": { "type": "string", "maxLength": 128 },
+        "summary": { "type": "string", "maxLength": 400 },
+        "timestamp": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "actorUid", "action", "entityType", "entityId", "timestamp"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "User profiles and RBAC role assignments"
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/SellerSettings" },
+      "description": "Seller profile, bank details, and global billing settings"
+    },
+    "/routes/{routeId}": {
+      "schema": { "$ref": "#/entities/RouteItem" },
+      "description": "Master list of origin-destination courier routes"
+    },
+    "/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/Customer" },
+      "description": "Logistics/courier customer master"
+    },
+    "/rateCards/{rateCardId}": {
+      "schema": { "$ref": "#/entities/RateCard" },
+      "description": "Effective-dated customer × route rate cards"
+    },
+    "/shipments/{shipmentId}": {
+      "schema": { "$ref": "#/entities/Shipment" },
+      "description": "AWB shipment entries"
+    },
+    "/invoices/{invoiceId}": {
+      "schema": { "$ref": "#/entities/Invoice" },
+      "description": "Invoices, credit notes, and debit notes"
+    },
+    "/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/Payment" },
+      "description": "Customer payments and invoice allocations"
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable audit log entries"
+    }
+  }
+}

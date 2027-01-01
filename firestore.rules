@@ -1,0 +1,298 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrapAdmin() {
+      return isSignedIn() && request.auth.token.email == 'parthisoftnew@gmail.com';
+    }
+
+    function userExists() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function userDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isAdmin() {
+      return isBootstrapAdmin() || (isSignedIn() && userExists() && userDoc().role == 'Admin' && userDoc().active == true);
+    }
+
+    function isAccountantOrAdmin() {
+      return isAdmin() || (isSignedIn() && userExists() && userDoc().role in ['Admin', 'Accountant'] && userDoc().active == true);
+    }
+
+    function isActiveMember() {
+      return isAdmin() || (isSignedIn() && userExists() && userDoc().role in ['Admin', 'Accountant', 'Viewer'] && userDoc().active == true);
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'active'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'role', 'active', 'createdAt', 'updatedAt'])
+        && data.uid is string && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500))
+        && data.role in ['Admin', 'Accountant', 'Viewer']
+        && data.active is bool
+        && (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 40))
+        && (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 40));
+    }
+
+    function isValidSettings(data) {
+      return data.keys().hasAll(['id', 'companyName', 'bankName', 'accountNo', 'ifscCode'])
+        && data.keys().hasOnly([
+          'id', 'companyName', 'address', 'city', 'state', 'stateCode', 'pan', 'gstin',
+          'phone', 'email', 'bankName', 'accountNo', 'branch', 'ifscCode',
+          'invoicePrefix', 'invoiceNumberPadding', 'fyReset', 'nextInvoiceSeqByFy',
+          'creditNotePrefix', 'debitNotePrefix', 'nextCreditNoteSeqByFy', 'nextDebitNoteSeqByFy',
+          'defaultGstRatePct', 'defaultRcm', 'defaultMinChargePaise', 'roundingMode',
+          'defaultPaymentTermsDays', 'footerNote', 'logoDataUrl', 'signatureDataUrl',
+          'aiAssistantEnabled', 'updatedAt'
+        ])
+        && data.id is string && data.id.size() <= 64
+        && data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 120
+        && data.bankName is string && data.bankName.size() <= 120
+        && data.accountNo is string && data.accountNo.size() <= 40
+        && data.ifscCode is string && data.ifscCode.size() <= 15
+        && (!('address' in data) || (data.address is string && data.address.size() <= 400))
+        && (!('footerNote' in data) || (data.footerNote is string && data.footerNote.size() <= 300))
+        && (!('logoDataUrl' in data) || (data.logoDataUrl is string && data.logoDataUrl.size() <= 400000))
+        && (!('signatureDataUrl' in data) || (data.signatureDataUrl is string && data.signatureDataUrl.size() <= 400000))
+        && (!('defaultMinChargePaise' in data) || (data.defaultMinChargePaise is number && data.defaultMinChargePaise >= 0));
+    }
+
+    function isValidRoute(data) {
+      return data.keys().hasAll(['id', 'code', 'origin', 'destination', 'active'])
+        && data.keys().hasOnly(['id', 'code', 'origin', 'destination', 'description', 'active'])
+        && data.id is string && isValidId(data.id)
+        && data.code is string && data.code.size() >= 3 && data.code.size() <= 20
+        && data.origin is string && data.origin.size() >= 1 && data.origin.size() <= 60
+        && data.destination is string && data.destination.size() >= 1 && data.destination.size() <= 60
+        && (!('description' in data) || (data.description is string && data.description.size() <= 200))
+        && data.active is bool;
+    }
+
+    function isValidCustomer(data) {
+      return data.keys().hasAll(['id', 'name', 'billingAddress', 'rcmDefault', 'active'])
+        && data.keys().hasOnly([
+          'id', 'name', 'shortCode', 'billingAddress', 'city', 'state', 'stateCode',
+          'pan', 'gstin', 'rcmDefault', 'gstRatePct', 'paymentTermsDays',
+          'minChargePaiseOverride', 'contactName', 'contactEmail', 'contactPhone',
+          'active', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && isValidId(data.id)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 160
+        && data.billingAddress is string && data.billingAddress.size() <= 400
+        && (!('shortCode' in data) || (data.shortCode is string && data.shortCode.size() <= 20))
+        && (!('city' in data) || (data.city is string && data.city.size() <= 80))
+        && (!('state' in data) || (data.state is string && data.state.size() <= 80))
+        && (!('stateCode' in data) || (data.stateCode is string && data.stateCode.size() <= 4))
+        && (!('pan' in data) || (data.pan is string && data.pan.size() <= 10))
+        && (!('gstin' in data) || (data.gstin is string && data.gstin.size() <= 15))
+        && (!('contactName' in data) || (data.contactName is string && data.contactName.size() <= 120))
+        && (!('contactEmail' in data) || (data.contactEmail is string && data.contactEmail.size() <= 254))
+        && (!('contactPhone' in data) || (data.contactPhone is string && data.contactPhone.size() <= 30))
+        && data.rcmDefault is bool
+        && data.active is bool;
+    }
+
+    function isValidRateCard(data) {
+      return data.keys().hasAll(['id', 'customerId', 'routeCode', 'ratePerKgPaise', 'effectiveFrom'])
+        && data.keys().hasOnly(['id', 'customerId', 'routeCode', 'ratePerKgPaise', 'effectiveFrom', 'notes', 'createdAt'])
+        && data.id is string && isValidId(data.id)
+        && data.customerId is string && isValidId(data.customerId)
+        && data.routeCode is string && data.routeCode.size() >= 3 && data.routeCode.size() <= 20
+        && data.ratePerKgPaise is number && data.ratePerKgPaise >= 0
+        && data.effectiveFrom is string && data.effectiveFrom.size() == 10
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 200));
+    }
+
+    function isValidShipment(data) {
+      return data.keys().hasAll([
+          'id', 'date', 'awbNo', 'customerId', 'routeCode', 'pieces',
+          'weightKg', 'ratePerKgPaise', 'chargeableAmountPaise', 'status'
+        ])
+        && data.keys().hasOnly([
+          'id', 'date', 'awbNo', 'customerId', 'routeCode', 'pieces', 'weightKg',
+          'ratePerKgPaise', 'computedAmountPaise', 'chargeableAmountPaise',
+          'minChargeApplied', 'rateOverrideReason', 'remarks', 'status',
+          'invoiceId', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && isValidId(data.id)
+        && data.date is string && data.date.size() == 10
+        && data.awbNo is string && data.awbNo.size() >= 1 && data.awbNo.size() <= 64
+        && data.customerId is string && isValidId(data.customerId)
+        && data.routeCode is string && data.routeCode.size() >= 3 && data.routeCode.size() <= 20
+        && data.pieces is number && data.pieces >= 0
+        && data.weightKg is number && data.weightKg >= 0
+        && data.ratePerKgPaise is number && data.ratePerKgPaise >= 0
+        && data.chargeableAmountPaise is number && data.chargeableAmountPaise >= 0
+        && data.status in ['Unbilled', 'Billed', 'Disputed']
+        && (!('rateOverrideReason' in data) || (data.rateOverrideReason is string && data.rateOverrideReason.size() <= 200))
+        && (!('remarks' in data) || (data.remarks is string && data.remarks.size() <= 300));
+    }
+
+    function isValidInvoice(data) {
+      return data.keys().hasAll([
+          'id', 'docType', 'invoiceNo', 'financialYear', 'invoiceDate',
+          'customerId', 'grandTotalPaise', 'status'
+        ])
+        && data.keys().hasOnly([
+          'id', 'docType', 'parentInvoiceId', 'parentInvoiceNo', 'invoiceNo',
+          'financialYear', 'invoiceDate', 'dueDate', 'periodStart', 'periodEnd',
+          'customerId', 'customerSnapshot', 'rcm', 'gstRatePct', 'routeSummaries',
+          'lines', 'subtotalPaise', 'cgstPaise', 'sgstPaise', 'igstPaise',
+          'roundOffPaise', 'grandTotalPaise', 'paidAmountPaise', 'balanceDuePaise',
+          'amountInWords', 'status', 'importedOriginalSummaryPaise',
+          'reconciliationDiscrepancyPaise', 'importedRouteDiscrepancies',
+          'notes', 'createdBy', 'finalisedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && isValidId(data.id)
+        && data.docType in ['INVOICE', 'CREDIT_NOTE', 'DEBIT_NOTE']
+        && data.invoiceNo is string && data.invoiceNo.size() <= 40
+        && data.financialYear is string && data.financialYear.size() <= 10
+        && data.invoiceDate is string && data.invoiceDate.size() == 10
+        && data.customerId is string && isValidId(data.customerId)
+        && data.grandTotalPaise is number
+        && data.status in ['Draft', 'Finalised', 'Sent', 'Partially Paid', 'Paid', 'Cancelled']
+        && (!('routeSummaries' in data) || (data.routeSummaries is list && data.routeSummaries.size() <= 100))
+        && (!('lines' in data) || (data.lines is list && data.lines.size() <= 2000))
+        && (!('amountInWords' in data) || (data.amountInWords is string && data.amountInWords.size() <= 300))
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 500));
+    }
+
+    function isValidPayment(data) {
+      return data.keys().hasAll(['id', 'customerId', 'date', 'amountPaise', 'mode'])
+        && data.keys().hasOnly([
+          'id', 'customerId', 'date', 'amountPaise', 'tdsDeductedPaise',
+          'totalSettledPaise', 'mode', 'referenceNo', 'allocations',
+          'unallocatedPaise', 'notes', 'createdBy', 'createdAt'
+        ])
+        && data.id is string && isValidId(data.id)
+        && data.customerId is string && isValidId(data.customerId)
+        && data.date is string && data.date.size() == 10
+        && data.amountPaise is number && data.amountPaise >= 0
+        && data.mode in ['NEFT', 'RTGS', 'UPI', 'Cheque', 'Cash']
+        && (!('referenceNo' in data) || (data.referenceNo is string && data.referenceNo.size() <= 80))
+        && (!('allocations' in data) || (data.allocations is list && data.allocations.size() <= 100))
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 300));
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['id', 'actorUid', 'actorEmail', 'actorRole', 'action', 'entityType', 'entityId', 'summary', 'timestamp'])
+        && data.keys().hasOnly(['id', 'actorUid', 'actorEmail', 'actorRole', 'action', 'entityType', 'entityId', 'summary', 'timestamp'])
+        && data.id is string && isValidId(data.id)
+        && data.actorUid == request.auth.uid
+        && data.actorEmail is string && data.actorEmail.size() <= 254
+        && data.actorRole in ['Admin', 'Accountant', 'Viewer']
+        && data.action is string && data.action.size() >= 1 && data.action.size() <= 80
+        && data.entityType in ['Customer', 'RateCard', 'Shipment', 'Invoice', 'Payment', 'Settings', 'Route', 'User']
+        && data.entityId is string && data.entityId.size() <= 128
+        && data.summary is string && data.summary.size() <= 400
+        && data.timestamp is string && data.timestamp.size() <= 40;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isSignedIn() && isValidUser(incoming()) && (
+        isAdmin() ||
+        (request.auth.uid == userId && incoming().uid == request.auth.uid && incoming().role == 'Viewer' && incoming().active == true)
+      );
+      allow update: if isValidId(userId) && isSignedIn() && isValidUser(incoming()) && (
+        isAdmin() ||
+        (request.auth.uid == userId && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt']) && incoming().role == existing().role && incoming().active == existing().active)
+      );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    match /settings/{settingId} {
+      allow get, list: if isActiveMember();
+      allow create: if isValidId(settingId) && isAdmin() && isValidSettings(incoming());
+      allow update: if isValidId(settingId) && isValidSettings(incoming()) && (
+        isAdmin() ||
+        (isAccountantOrAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['nextInvoiceSeqByFy', 'nextCreditNoteSeqByFy', 'nextDebitNoteSeqByFy', 'updatedAt']))
+      );
+      allow delete: if false;
+    }
+
+    match /routes/{routeId} {
+      allow get, list: if isActiveMember();
+      allow create: if isValidId(routeId) && isAccountantOrAdmin() && isValidRoute(incoming());
+      allow update: if isValidId(routeId) && isAccountantOrAdmin() && isValidRoute(incoming());
+      allow delete: if isValidId(routeId) && isAdmin();
+    }
+
+    match /customers/{customerId} {
+      allow get, list: if isActiveMember();
+      allow create: if isValidId(customerId) && isAccountantOrAdmin() && isValidCustomer(incoming());
+      allow update: if isValidId(customerId) && isAccountantOrAdmin() && isValidCustomer(incoming());
+      allow delete: if isValidId(customerId) && isAdmin();
+    }
+
+    match /rateCards/{rateCardId} {
+      allow get, list: if isActiveMember();
+      allow create: if isValidId(rateCardId) && isAccountantOrAdmin() && isValidRateCard(incoming());
+      allow update: if isValidId(rateCardId) && isAccountantOrAdmin() && isValidRateCard(incoming());
+      allow delete: if isValidId(rateCardId) && isAccountantOrAdmin();
+    }
+
+    match /shipments/{shipmentId} {
+      allow get, list: if isActiveMember();
+      allow create: if isValidId(shipmentId) && isAccountantOrAdmin() && isValidShipment(incoming());
+      allow update: if isValidId(shipmentId) && isAccountantOrAdmin() && isValidShipment(incoming());
+      allow delete: if isValidId(shipmentId) && isAccountantOrAdmin() && existing().status != 'Billed';
+    }
+
+    match /invoices/{invoiceId} {
+      allow get, list: if isActiveMember();
+      allow create: if isValidId(invoiceId) && isAccountantOrAdmin() && isValidInvoice(incoming());
+      allow update: if isValidId(invoiceId) && isAccountantOrAdmin() && isValidInvoice(incoming()) && (
+        existing().status == 'Draft' ||
+        (
+          existing().status in ['Finalised', 'Sent', 'Partially Paid', 'Paid'] &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['paidAmountPaise', 'balanceDuePaise', 'status', 'updatedAt', 'notes']) &&
+          incoming().grandTotalPaise == existing().grandTotalPaise &&
+          incoming().invoiceNo == existing().invoiceNo &&
+          incoming().subtotalPaise == existing().subtotalPaise
+        )
+      );
+      allow delete: if isValidId(invoiceId) && isAccountantOrAdmin() && existing().status == 'Draft';
+    }
+
+    match /payments/{paymentId} {
+      allow get, list: if isActiveMember();
+      allow create: if isValidId(paymentId) && isAccountantOrAdmin() && isValidPayment(incoming());
+      allow update: if isValidId(paymentId) && isAdmin() && isValidPayment(incoming());
+      allow delete: if isValidId(paymentId) && isAdmin();
+    }
+
+    match /auditLogs/{logId} {
+      allow get, list: if isActiveMember();
+      allow create: if isValidId(logId) && isActiveMember() && isValidAuditLog(incoming());
+      allow update, delete: if false;
+    }
+  }
+}
